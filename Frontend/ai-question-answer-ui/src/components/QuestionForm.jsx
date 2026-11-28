@@ -40,7 +40,8 @@ function QuestionForm({ onSubmitQuestion, loading }) {
           onChange={(event) => setProvider(event.target.value)}
           disabled={loading}
         >
-          <option value="GEMINI">Google Gemini</option>
+          <option value="GEMINI">Gemini</option>
+          <option value="GROQ">Groq (GPT-OSS 120B)</option>
         </select>
 
         <button type="submit" disabled={loading}>

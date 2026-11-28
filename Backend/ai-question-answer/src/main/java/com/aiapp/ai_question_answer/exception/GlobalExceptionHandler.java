@@ -1,9 +1,12 @@
+
 package com.aiapp.ai_question_answer.exception;
 
-
 import com.aiapp.ai_question_answer.dto.ApiError;
+import org.slf4j.Logger;
+import org.slf4j.LoggerFactory;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.http.converter.HttpMessageNotReadableException;
 import org.springframework.web.bind.MethodArgumentNotValidException;
 import org.springframework.web.bind.annotation.ExceptionHandler;
 import org.springframework.web.bind.annotation.RestControllerAdvice;
@@ -13,6 +16,9 @@ import org.springframework.web.client.RestClientResponseException;
 @RestControllerAdvice
 public class GlobalExceptionHandler {
 
+    private static final Logger logger =
+            LoggerFactory.getLogger(GlobalExceptionHandler.class);
+
     // Handles DTO validation errors
     @ExceptionHandler(MethodArgumentNotValidException.class)
     public ResponseEntity<ApiError> handleValidationException(
@@ -21,8 +27,10 @@ public class GlobalExceptionHandler {
 
         String message = ex.getBindingResult()
                 .getFieldErrors()
-                .get(0)
-                .getDefaultMessage();
+                .stream()
+                .findFirst()
+                .map(error -> error.getDefaultMessage())
+                .orElse("Invalid request data.");
 
         ApiError error = new ApiError(
                 400,
@@ -34,14 +42,33 @@ public class GlobalExceptionHandler {
                 .body(error);
     }
 
-    // Handles HTTP errors returned by Gemini
+    // Handles invalid JSON and invalid enum values
+    @ExceptionHandler(HttpMessageNotReadableException.class)
+    public ResponseEntity<ApiError> handleInvalidRequest(
+            HttpMessageNotReadableException ex
+    ) {
+
+        ApiError error = new ApiError(
+                400,
+                "Invalid request body. Check your JSON and provider value."
+        );
+
+        return ResponseEntity
+                .badRequest()
+                .body(error);
+    }
+
+    // Handles HTTP errors returned by AI providers
     @ExceptionHandler(RestClientResponseException.class)
-    public ResponseEntity<ApiError> handleGeminiHttpException(
+    public ResponseEntity<ApiError> handleAIProviderHttpException(
             RestClientResponseException ex
     ) {
-        System.out.println("Gemini HTTP Status: " + ex.getStatusCode());
 
-        System.out.println("Gemini Error: " + ex.getResponseBodyAsString());
+        logger.error(
+                "AI provider returned HTTP status: {}",
+                ex.getStatusCode()
+        );
+
         ApiError error = new ApiError(
                 502,
                 "AI service returned an error. Please try again."
@@ -58,6 +85,8 @@ public class GlobalExceptionHandler {
             RestClientException ex
     ) {
 
+        logger.error("AI provider communication failed.", ex);
+
         ApiError error = new ApiError(
                 502,
                 "Unable to communicate with the AI service."
@@ -73,6 +102,8 @@ public class GlobalExceptionHandler {
     public ResponseEntity<ApiError> handleGeneralException(
             Exception ex
     ) {
+
+        logger.error("Unexpected application error.", ex);
 
         ApiError error = new ApiError(
                 500,

@@ -4,6 +4,7 @@ import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Component;
 import org.springframework.web.client.RestClient;
 import tools.jackson.databind.JsonNode;
+import org.springframework.beans.factory.annotation.Qualifier;
 
 import java.util.List;
 import java.util.Map;
@@ -15,7 +16,7 @@ public class GeminiClient {
     private final String model;
 
     public GeminiClient(
-            RestClient geminiRestClient,
+            @Qualifier("geminiRestClient") RestClient geminiRestClient,
             @Value("${gemini.api.model}") String model
     ) {
         this.restClient = geminiRestClient;
